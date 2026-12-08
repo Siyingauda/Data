@@ -1,0 +1,196 @@
+# Governed metric layer (simulates a BI semantic model).
+# The LLM may only choose: metric, dimensions, filters, as_of, period.
+# Placeholders {as_of}, {start}, {end} are rendered as validated DATE literals.
+# Balance metrics are measured at {as_of}; flow metrics over [{start}, {end}]
+# (default: the 90 days ending at as_of).
+
+sources:
+  invoices:
+    table: invoices
+    dimensions:
+      contact: contact_name
+      contact_id: contact_id
+      contact_status: contact_status
+      department: department
+      gl_account: gl_account
+      invoice_month: strftime(invoice_date, '%Y-%m')
+      aging_bucket: >-
+        CASE WHEN date_diff('day', due_date, {as_of}) <= 0 THEN 'current'
+             WHEN date_diff('day', due_date, {as_of}) <= 30 THEN '1-30'
+             WHEN date_diff('day', due_date, {as_of}) <= 60 THEN '31-60'
+             WHEN date_diff('day', due_date, {as_of}) <= 90 THEN '61-90'
+             WHEN date_diff('day', due_date, {as_of}) <= 180 THEN '91-180'
+             ELSE '180+' END
+  gl_lines:
+    table: gl_lines
+    dimensions:
+      account_code: account_code
+      account_name: account_name
+      account_type: account_type
+      source: source
+      month: strftime(date, '%Y-%m')
+
+metrics:
+  # ---------------- Accounts Payable (type = ACCPAY) ----------------
+  ap_outstanding:
+    domain: AP
+    kind: balance
+    source: invoices
+    description: Total unpaid supplier invoices (bills) at the as-of date.
+    synonyms: [accounts payable balance, what we owe suppliers, unpaid bills, open payables, 应付余额]
+    expr: SUM(amount_aud)
+    where: type = 'ACCPAY' AND invoice_date <= {as_of} AND (paid_date IS NULL OR paid_date > {as_of})
+
+  ap_overdue:
+    domain: AP
+    kind: balance
+    source: invoices
+    description: Unpaid supplier invoices whose due date has passed at the as-of date.
+    synonyms: [overdue payables, late bills, 逾期应付]
+    expr: SUM(amount_aud)
+    where: type = 'ACCPAY' AND invoice_date <= {as_of} AND (paid_date IS NULL OR paid_date > {as_of}) AND due_date < {as_of}
+
+  ap_due_next_7_days:
+    domain: AP
+    kind: balance
+    source: invoices
+    description: Unpaid supplier invoices falling due in the 7 days after the as-of date (next payment run).
+    synonyms: [bills due this week, upcoming payments, payment run, 本周到期应付]
+    expr: SUM(amount_aud)
+    where: type = 'ACCPAY' AND (paid_date IS NULL OR paid_date > {as_of}) AND due_date > {as_of} AND due_date <= {as_of} + INTERVAL 7 DAY
+
+  ap_purchases:
+    domain: AP
+    kind: flow
+    source: invoices
+    description: Supplier invoices raised in the period (by invoice date).
+    synonyms: [purchases, spend, bills received, 采购额]
+    expr: SUM(amount_aud)
+    where: type = 'ACCPAY' AND invoice_date BETWEEN {start} AND {end}
+
+  ap_paid_late_count:
+    domain: AP
+    kind: flow
+    source: invoices
+    description: Number of supplier invoices paid after their contractual due date, by payment date in the period.
+    synonyms: [late payments, paid after terms, breach of payment terms, 晚付]
+    expr: COUNT(*)
+    where: type = 'ACCPAY' AND paid_date BETWEEN {start} AND {end} AND paid_date > due_date
+
+  ap_avg_days_paid_late:
+    domain: AP
+    kind: flow
+    source: invoices
+    description: Average days past due for supplier invoices paid late in the period.
+    synonyms: [how late do we pay, average payment delay]
+    expr: AVG(date_diff('day', due_date, paid_date))
+    where: type = 'ACCPAY' AND paid_date BETWEEN {start} AND {end} AND paid_date > due_date
+
+  ap_missed_discount:
+    domain: AP
+    kind: flow
+    source: invoices
+    description: Early-payment discount offered in the supplier contract but not taken, for invoices paid in the period.
+    synonyms: [missed discounts, discount leakage, unclaimed early payment discount, 漏掉的折扣]
+    expr: SUM(amount_aud * early_discount_pct / 100)
+    where: type = 'ACCPAY' AND early_discount_pct > 0 AND paid_date BETWEEN {start} AND {end} AND NOT discount_taken
+
+  dpo:
+    domain: AP
+    kind: ratio
+    description: Days Payable Outstanding = AP outstanding at as-of / purchases in period x days in period.
+    synonyms: [days payable outstanding, payment days, 应付周转天数]
+    numerator: ap_outstanding
+    denominator: ap_purchases
+
+  # ---------------- Accounts Receivable (type = ACCREC) ----------------
+  ar_outstanding:
+    domain: AR
+    kind: balance
+    source: invoices
+    description: Total unpaid customer invoices at the as-of date.
+    synonyms: [accounts receivable balance, what customers owe us, debtors, open receivables, 应收余额]
+    expr: SUM(amount_aud)
+    where: type = 'ACCREC' AND invoice_date <= {as_of} AND (paid_date IS NULL OR paid_date > {as_of})
+
+  ar_overdue:
+    domain: AR
+    kind: balance
+    source: invoices
+    description: Unpaid customer invoices past their due date at the as-of date.
+    synonyms: [overdue receivables, overdue debtors, 逾期应收]
+    expr: SUM(amount_aud)
+    where: type = 'ACCREC' AND invoice_date <= {as_of} AND (paid_date IS NULL OR paid_date > {as_of}) AND due_date < {as_of}
+
+  ar_credit_sales:
+    domain: AR
+    kind: flow
+    source: invoices
+    description: Customer invoices raised in the period (by invoice date).
+    synonyms: [sales, revenue invoiced, billings, 赊销收入]
+    expr: SUM(amount_aud)
+    where: type = 'ACCREC' AND invoice_date BETWEEN {start} AND {end}
+
+  ar_collections:
+    domain: AR
+    kind: flow
+    source: invoices
+    description: Cash received from customers in the period (by payment date).
+    synonyms: [cash collected, receipts, 回款]
+    expr: SUM(amount_aud)
+    where: type = 'ACCREC' AND paid_date BETWEEN {start} AND {end}
+
+  ar_bad_debt_provision:
+    domain: AR
+    kind: balance
+    source: invoices
+    description: >-
+      Required bad-debt provision per policy POL-002: 1% for 1-30 days overdue, 5% for 31-60, 20% for 61-90,
+      50% for 91-180, 100% over 180 days, and 100% for customers in administration.
+    synonyms: [doubtful debts, expected credit loss, provision, 坏账准备]
+    expr: >-
+      SUM(amount_aud * CASE
+            WHEN contact_status = 'in_administration' THEN 1.0
+            WHEN date_diff('day', due_date, {as_of}) <= 0 THEN 0.0
+            WHEN date_diff('day', due_date, {as_of}) <= 30 THEN 0.01
+            WHEN date_diff('day', due_date, {as_of}) <= 60 THEN 0.05
+            WHEN date_diff('day', due_date, {as_of}) <= 90 THEN 0.20
+            WHEN date_diff('day', due_date, {as_of}) <= 180 THEN 0.50
+            ELSE 1.0 END)
+    where: type = 'ACCREC' AND invoice_date <= {as_of} AND (paid_date IS NULL OR paid_date > {as_of})
+
+  dso:
+    domain: AR
+    kind: ratio
+    description: Days Sales Outstanding = AR outstanding at as-of / credit sales in period x days in period.
+    synonyms: [days sales outstanding, collection days, 应收周转天数]
+    numerator: ar_outstanding
+    denominator: ar_credit_sales
+
+  # ---------------- General Ledger ----------------
+  gl_balance:
+    domain: GL
+    kind: balance
+    source: gl_lines
+    description: Account balance at the as-of date, signed debit-positive (assets/expenses positive; liabilities/equity/revenue negative).
+    synonyms: [account balance, ledger balance, closing balance, 科目余额]
+    expr: SUM(debit - credit)
+    where: date <= {as_of}
+
+  gl_movement:
+    domain: GL
+    kind: flow
+    source: gl_lines
+    description: Net movement (debit - credit) posted in the period.
+    synonyms: [activity, period movement, spend by account, 发生额]
+    expr: SUM(debit - credit)
+    where: date BETWEEN {start} AND {end}
+
+  tb_difference:
+    domain: GL
+    kind: balance
+    source: gl_lines
+    description: Trial balance check, total debits minus total credits up to as-of. Must be 0.
+    synonyms: [trial balance check, does the TB balance, 试算平衡]
+    expr: SUM(debit) - SUM(credit)
+    where: date <= {as_of}
