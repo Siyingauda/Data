@@ -20,6 +20,7 @@ STOP = set("the a an of to and or in on for with is are be by at as this that it
 
 ACCESS_BY_ROLE = {
     "ap_officer": {"internal"},
+    "ar_officer": {"internal"},
     "finance_manager": {"internal"},
     "cfo_office": {"internal", "restricted"},
     "admin": {"internal", "restricted"},

@@ -30,6 +30,17 @@ sources:
       source: source
       month: strftime(date, '%Y-%m')
 
+  contracts:
+    table: contract_terms
+    access_column: confidentiality   # row-level security: rows filtered by the caller's access levels
+    dimensions:
+      contract_id: contract_id
+      supplier: supplier_name
+      department: department
+      end_date: CAST(end_date AS VARCHAR)
+      notice_deadline: CAST(CAST(end_date AS DATE) - CAST(renewal_notice_days AS INTEGER) AS VARCHAR)
+      payment_terms_days: payment_terms_days
+
 metrics:
   # ---------------- Accounts Payable (type = ACCPAY) ----------------
   ap_outstanding:
@@ -102,6 +113,18 @@ metrics:
     synonyms: [days payable outstanding, payment days, 应付周转天数]
     numerator: ap_outstanding
     denominator: ap_purchases
+
+  contract_renewals:
+    domain: AP
+    kind: flow
+    source: contracts
+    description: >-
+      Number of auto-renewing supplier contracts whose term ends within the period. Group by contract_id,
+      supplier, end_date and notice_deadline (last day to give non-renewal notice) to list them.
+      Terms come from extracted contract clauses.
+    synonyms: [contract renewals, expiring contracts, auto-renewal, notice deadline, 合同续约]
+    expr: COUNT(*)
+    where: auto_renewal AND end_date BETWEEN {start} AND {end}
 
   # ---------------- Accounts Receivable (type = ACCREC) ----------------
   ar_outstanding:

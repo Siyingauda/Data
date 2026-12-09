@@ -1,0 +1,130 @@
+[
+  {
+    "config": "bm25",
+    "context_header": false,
+    "n": 111,
+    "r1": 0.081,
+    "r3": 0.117,
+    "r5": 0.135,
+    "doc5": 1.0,
+    "mrr": 0.106,
+    "ndcg": 0.123,
+    "oos_top1_score": [
+      3.344,
+      4.913
+    ],
+    "ms_per_query": 0.2
+  },
+  {
+    "config": "dense",
+    "context_header": false,
+    "n": 111,
+    "r1": 0.108,
+    "r3": 0.153,
+    "r5": 0.225,
+    "doc5": 0.685,
+    "mrr": 0.16,
+    "ndcg": 0.204,
+    "oos_top1_score": [
+      0.104,
+      0.295
+    ],
+    "ms_per_query": 8.3
+  },
+  {
+    "config": "hybrid",
+    "context_header": false,
+    "n": 111,
+    "r1": 0.108,
+    "r3": 0.135,
+    "r5": 0.171,
+    "doc5": 0.865,
+    "mrr": 0.14,
+    "ndcg": 0.169,
+    "oos_top1_score": [
+      0.029,
+      0.026
+    ],
+    "ms_per_query": 7.8
+  },
+  {
+    "config": "hybrid+rerank",
+    "context_header": false,
+    "n": 111,
+    "r1": 0.126,
+    "r3": 0.162,
+    "r5": 0.225,
+    "doc5": 0.847,
+    "mrr": 0.18,
+    "ndcg": 0.231,
+    "oos_top1_score": [
+      -11.108,
+      -10.906
+    ],
+    "ms_per_query": 35.6
+  },
+  {
+    "config": "bm25",
+    "context_header": true,
+    "n": 111,
+    "r1": 0.685,
+    "r3": 0.82,
+    "r5": 0.874,
+    "doc5": 1.0,
+    "mrr": 0.765,
+    "ndcg": 0.82,
+    "oos_top1_score": [
+      3.485,
+      4.987
+    ],
+    "ms_per_query": 0.4
+  },
+  {
+    "config": "dense",
+    "context_header": true,
+    "n": 111,
+    "r1": 0.64,
+    "r3": 0.847,
+    "r5": 0.892,
+    "doc5": 0.901,
+    "mrr": 0.75,
+    "ndcg": 0.794,
+    "oos_top1_score": [
+      0.123,
+      0.406
+    ],
+    "ms_per_query": 7.7
+  },
+  {
+    "config": "hybrid",
+    "context_header": true,
+    "n": 111,
+    "r1": 0.676,
+    "r3": 0.901,
+    "r5": 0.991,
+    "doc5": 0.991,
+    "mrr": 0.805,
+    "ndcg": 0.853,
+    "oos_top1_score": [
+      0.029,
+      0.032
+    ],
+    "ms_per_query": 8.1
+  },
+  {
+    "config": "hybrid+rerank",
+    "context_header": true,
+    "n": 111,
+    "r1": 0.964,
+    "r3": 1.0,
+    "r5": 1.0,
+    "doc5": 1.0,
+    "mrr": 0.98,
+    "ndcg": 0.986,
+    "oos_top1_score": [
+      -11.166,
+      -8.301
+    ],
+    "ms_per_query": 46.7
+  }
+]

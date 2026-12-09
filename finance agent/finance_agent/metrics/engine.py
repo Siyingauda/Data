@@ -78,7 +78,9 @@ class MetricStore:
     # ---------- query ----------
     def query(self, metric: str, dimensions: list[str] | None = None, filters: dict[str, Any] | None = None,
               as_of: str | None = None, period: tuple[str, str] | list[str] | None = None,
-              limit: int = 100) -> MetricResult:
+              limit: int = 100, access_levels: set[str] | None = None) -> MetricResult:
+        """access_levels: row-level security for sources that declare `access_column`.
+        None = unrestricted (internal/batch use); tools always pass the caller's levels."""
         m = self._metric(metric)
         dims = list(dimensions or [])
         filters = dict(filters or {})
@@ -94,8 +96,8 @@ class MetricStore:
         limit = max(1, min(int(limit), MAX_LIMIT))
 
         if m["kind"] == "ratio":
-            return self._ratio(metric, m, dims, filters, as_of_d, start, end, limit)
-        sql, params = self._compile(m, dims, filters, as_of_d, start, end, limit)
+            return self._ratio(metric, m, dims, filters, as_of_d, start, end, limit, access_levels)
+        sql, params = self._compile(m, dims, filters, as_of_d, start, end, limit, access_levels)
         rows = self._run(sql, params, dims)
         return MetricResult(metric, m["kind"], rows, sql, params, as_of_d.isoformat(),
                             (start.isoformat(), end.isoformat()) if m["kind"] == "flow" else None,
@@ -113,7 +115,7 @@ class MetricStore:
         return (tmpl.replace("{as_of}", f"DATE '{as_of}'")
                     .replace("{start}", f"DATE '{start}'").replace("{end}", f"DATE '{end}'"))
 
-    def _compile(self, m: dict, dims, filters, as_of, start, end, limit):
+    def _compile(self, m: dict, dims, filters, as_of, start, end, limit, access_levels=None):
         src = self.sources[m["source"]]
         allowed = src["dimensions"]
         for d in list(dims) + list(filters):
@@ -128,6 +130,10 @@ class MetricStore:
                 raise MetricError(f"Empty filter for {d!r}.")
             where.append(f"{r(allowed[d])} IN ({', '.join('?' for _ in vals)})")
             params.extend(vals)
+        if src.get("access_column") and access_levels is not None:
+            levels = sorted(access_levels) or ["__none__"]
+            where.append(f"{src['access_column']} IN ({', '.join('?' for _ in levels)})")
+            params.extend(levels)
         sql = f"SELECT {', '.join(select)}\nFROM {src['table']}\nWHERE {' AND '.join(where)}"
         if dims:
             sql += f"\nGROUP BY {', '.join(str(i + 1) for i in range(len(dims)))}"
@@ -135,7 +141,10 @@ class MetricStore:
         return sql, params
 
     def _run(self, sql: str, params: list, dims: list[str]) -> list[dict]:
-        cur = self.con.execute(sql, params)
+        # One cursor per query: a DuckDB connection must not be shared across threads
+        # (found by the parallel e2e eval: wrong figures + 'connection is busy' errors).
+        cur = self.con.cursor()
+        cur.execute(sql, params)
         cols = [c[0] for c in cur.description]
         rows = []
         for rec in cur.fetchall():
@@ -147,10 +156,11 @@ class MetricStore:
             rows = [{"value": 0.0}]
         return rows
 
-    def _ratio(self, name, m, dims, filters, as_of, start, end, limit) -> MetricResult:
+    def _ratio(self, name, m, dims, filters, as_of, start, end, limit, access_levels=None) -> MetricResult:
         days = (end - start).days + 1
-        num = self.query(m["numerator"], dims, filters, as_of.isoformat(), (start.isoformat(), end.isoformat()), MAX_LIMIT)
-        den = self.query(m["denominator"], dims, filters, as_of.isoformat(), (start.isoformat(), end.isoformat()), MAX_LIMIT)
+        num = self.query(m["numerator"], dims, filters, as_of.isoformat(), (start.isoformat(), end.isoformat()), MAX_LIMIT, access_levels)
+        den = self.query(m["denominator"], dims, filters, as_of.isoformat(), (start.isoformat(), end.isoformat()),
+                         MAX_LIMIT, access_levels)
         key = lambda row: tuple(row[d] for d in dims)  # noqa: E731
         den_map = {key(x): x["value"] for x in den.rows}
         rows = []

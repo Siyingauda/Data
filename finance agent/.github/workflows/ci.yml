@@ -1,0 +1,24 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -e ".[dev]"
+      - run: python -m finance_agent.datagen --out data
+      - run: python -m pytest -q
+      # Retrieval regression gate (BM25 only, no model download)
+      - run: python -m evals.retrieval --only bm25
+      - name: Gate on Recall@5
+        run: |
+          python - <<'EOF'
+          import json, sys
+          rows = json.load(open("results/retrieval_results.json"))
+          r = next(r for r in rows if r["config"] == "bm25" and r["context_header"])
+          print("bm25+header R@5 =", r["r5"])
+          sys.exit(0 if r["r5"] >= 0.85 else 1)
+          EOF
