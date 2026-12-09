@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="680" height="670" viewBox="0 0 680 670" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif">
+<title>Finance agent architecture</title>
+<defs><marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1L8 5L2 9" fill="none" stroke="#5F5E5A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></marker>
+<style>.t{font-size:14px;font-weight:500;text-anchor:middle;dominant-baseline:central}.s{font-size:12px;text-anchor:middle;dominant-baseline:central}.l{font-size:12px;fill:#5F5E5A}.p rect{fill:#EEEDFE;stroke:#534AB7}.p .t{fill:#3C3489}.g rect{fill:#E1F5EE;stroke:#0F6E56}.g .t{fill:#085041}.g .s{fill:#0F6E56}.n rect{fill:#F1EFE8;stroke:#5F5E5A}.n .t{fill:#2C2C2A}.n .s{fill:#5F5E5A}rect{stroke-width:.75}.ar{stroke:#5F5E5A;stroke-width:1.5;fill:none}.c{fill:none;stroke:#888780;stroke-width:.75;stroke-dasharray:4 4}</style></defs>
+<rect width="680" height="670" fill="#FFFFFF"/>
+<g class="n"><rect x="240" y="20" width="200" height="44" rx="8"/><text class="t" x="340" y="42">User (CLI / eval)</text></g>
+<line class="ar" x1="340" y1="64" x2="340" y2="98" marker-end="url(#a)"/>
+<rect class="c" x="40" y="100" width="600" height="170" rx="16"/><text class="l" x="60" y="122">LangGraph workflow (checkpointer, interrupt)</text>
+<g class="p"><rect x="60" y="135" width="125" height="44" rx="8"/><text class="t" x="122" y="157">Input guard</text>
+<rect x="205" y="135" width="125" height="44" rx="8"/><text class="t" x="267" y="157">Classify</text>
+<rect x="350" y="135" width="125" height="44" rx="8"/><text class="t" x="412" y="157">Plan (LLM)</text>
+<rect x="495" y="135" width="125" height="44" rx="8"/><text class="t" x="557" y="157">Execute tools</text>
+<rect x="60" y="205" width="125" height="44" rx="8"/><text class="t" x="122" y="227">Compose (LLM)</text>
+<rect x="205" y="205" width="125" height="44" rx="8"/><text class="t" x="267" y="227">Grounding</text>
+<rect x="350" y="205" width="125" height="44" rx="8"/><text class="t" x="412" y="227">Finalize</text></g>
+<g class="n"><rect x="495" y="205" width="125" height="44" rx="8" stroke-dasharray="4 3"/><text class="t" x="557" y="227">HITL approval</text></g>
+<line class="ar" x1="185" y1="157" x2="203" y2="157" marker-end="url(#a)"/>
+<line class="ar" x1="330" y1="157" x2="348" y2="157" marker-end="url(#a)"/>
+<line class="ar" x1="477" y1="157" x2="493" y2="157" marker-start="url(#a)" marker-end="url(#a)"/>
+<path class="ar" d="M412 179 L412 192 L122 192 L122 203" marker-end="url(#a)"/>
+<line class="ar" x1="185" y1="227" x2="203" y2="227" marker-end="url(#a)"/>
+<line class="ar" x1="330" y1="227" x2="348" y2="227" marker-end="url(#a)"/>
+<line class="ar" x1="340" y1="270" x2="340" y2="298" marker-end="url(#a)"/>
+<g class="g"><rect x="60" y="300" width="125" height="56" rx="8"/><text class="t" x="122" y="318">list_metrics</text><text class="s" x="122" y="338">Metric catalogue</text>
+<rect x="205" y="300" width="125" height="56" rx="8"/><text class="t" x="267" y="318">query_metric</text><text class="s" x="267" y="338">Governed SQL</text>
+<rect x="350" y="300" width="125" height="56" rx="8"/><text class="t" x="412" y="318">search_docs</text><text class="s" x="412" y="338">Hybrid search</text>
+<rect x="495" y="300" width="125" height="56" rx="8"/><text class="t" x="557" y="318">get_document</text><text class="s" x="557" y="338">Full clause text</text>
+<rect x="60" y="390" width="270" height="56" rx="8"/><text class="t" x="195" y="408">DuckDB metric layer</text><text class="s" x="195" y="428">metrics.yaml, RLS by role</text>
+<rect x="350" y="390" width="270" height="56" rx="8"/><text class="t" x="485" y="408">RAG index</text><text class="s" x="485" y="428">BM25 + dense + RRF + rerank</text></g>
+<line class="ar" x1="195" y1="356" x2="195" y2="388" marker-end="url(#a)"/>
+<line class="ar" x1="485" y1="356" x2="485" y2="388" marker-end="url(#a)"/>
+<line class="ar" x1="195" y1="446" x2="195" y2="478" marker-end="url(#a)"/>
+<line class="ar" x1="485" y1="446" x2="485" y2="478" marker-end="url(#a)"/>
+<g class="n"><rect x="60" y="480" width="560" height="44" rx="8"/><text class="t" x="340" y="502">Synthetic Xero-shaped data: invoices, GL, contracts, policies</text></g>
+<rect class="c" x="40" y="550" width="600" height="100" rx="16"/><text class="l" x="60" y="572">Ops: wraps every layer above</text>
+<g class="n"><rect x="60" y="582" width="270" height="56" rx="8"/><text class="t" x="195" y="600">Langfuse (self-hosted)</text><text class="s" x="195" y="620">Traces, scores, feedback</text>
+<rect x="350" y="582" width="270" height="56" rx="8"/><text class="t" x="485" y="600">Evals + CI gate</text><text class="s" x="485" y="620">Retrieval, e2e, red team</text></g>
+</svg>
